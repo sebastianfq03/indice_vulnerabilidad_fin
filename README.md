@@ -37,7 +37,7 @@ flowchart LR
     E --> H["explainability_and_strategy.py<br/>TreeSHAP Agrupado Pre-Abs + Matriz 2D"]
     F --> H
     H --> I["sql_warehouse.py + sql/enaho_star_schema.sql<br/>DuckDB DW (VW_TAM_SAM_SOM_REGIONAL)"]
-    H --> J["Entregables: PDF PC3 · HTML Dashboard · Excel TAM/SAM/SOM"]
+    H --> J["Entregables: PDF Técnico · HTML Dashboard · Excel TAM/SAM/SOM"]
 ```
 
 ---
@@ -111,7 +111,7 @@ Comparación directa frente al paradigma clásico de dos etapas (`K = 2`):
 - **`run_pipeline.py`:** Orquestador completo (ingesta ENAHO, StepMix, Look-Alike OOF, Bootstrap, DuckDB, HTML y PDF).
 - **`src/`:** Modulos desacoplados (`enaho_2025_loader.py`, `imputation_engine.py`, `lca_vulnerability_model.py`, `lookalike_propensity_model.py`, `bootstrap_validation.py`, `explainability_and_strategy.py`, `sql_warehouse.py`, `html_dashboard_generator.py`, `pdf_research_generator.py`, `build_market_sizing_excel.py`).
 - **`sql/enaho_star_schema.sql` & `reports/data/enaho_ivf_dw.duckdb`:** Esquema estrella dimensional y vistas regionales.
-- **`reports/Informe_Tecnico_IVF_ENAHO2025.pdf`:** Informe técnico editorial formato PC3 (9 páginas, compilado vía Chrome Headless).
+- **`reports/Informe_Tecnico_IVF_ENAHO2025.pdf`:** Informe técnico editorial (9 páginas, compilado vía Chrome Headless).
 - **`reports/dashboard_ejecutivo_ivf_enaho2025.html` *(Actualización más reciente — Visual-First)*:** Generado por [`src/build_executive_html_dashboard.py`](src/build_executive_html_dashboard.py) en Chart.js (2 vistas): *Mercado TAM/SAM & Segmentación 2D* (filtros en vivo por Macrorregión, Cuadrante y Perfil LCA + 4 gráficos comerciales) y *Simulador SOM & Look-Alike* (sliders de cuota, ticket y CAC recalculando margen neto regional en vivo).
 - **`reports/dashboard_ivf_enaho2025.html`:** Dashboard autónomo con Plotly.js y simulador paramétrico calibrado por Entropía de Shannon + Logit OOF.
 - **`dashboards_excel/Dimensionamiento_Mercado_y_Expansion_Comercial.xlsx`:** Modelo comercial con supuestos editables de SOM (cuota de captura, ticket y productividad) desacoplados del microdato ENAHO.
