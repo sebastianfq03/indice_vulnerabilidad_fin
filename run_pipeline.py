@@ -28,7 +28,7 @@ from src.explainability_and_strategy import (
     compute_shap_explanations,
     generate_research_figures,
 )
-from src.html_dashboard_generator import generate_interactive_bi_dashboard
+from src.build_executive_html_dashboard import build_html_dashboard
 from src.imputation_engine import run_full_imputation_pipeline
 from src.lca_vulnerability_model import (
     build_continuous_ivf,
@@ -204,27 +204,11 @@ def main():
     )
 
     # --------------------------------------------------------------------------
-    # COMPILACIÓN DE ENTREGABLES (HTML + PDF PC3)
+    # COMPILACIÓN DE ENTREGABLES (HTML EJECUTIVO + PDF PC3)
     # --------------------------------------------------------------------------
-    logger.info(">>> Compilando Dashboard Interactivo Autónomo (Plotly HTML)...")
-    html_path = generate_interactive_bi_dashboard(
-        df_unbanked=df_final,
-        df_total=df_total_raw,
-        metrics_grid_df=metrics_grid_df,
-        cluster_summary_df=cluster_summary_df,
-        shap_importance_df=shap_importance_df,
-        bootstrap_summary_df=bootstrap_summary_df,
-        profile_names=profile_names,
-        k_star=k_star,
-        output_html_path=config["paths"]["dashboard_html"],
-        lookalike_comp_df=lookalike_comp_df,
-        calibration_df=calibration_df,
-        decile_lift_df=decile_lift_df,
-        mca_comp_df=mca_comp_df,
-        shannon_w=shannon_w,
-        logit_params=lookalike_bundle["logit_params"],
-        alpha_ivf=float(config["lca_model"]["alpha_ivf"]),
-    )
+    logger.info(">>> Compilando Dashboard Ejecutivo HTML Visual-First (Simulador SOM Bancario)...")
+    from pathlib import Path
+    html_path = str(build_html_dashboard(Path(__file__).resolve().parent))
 
     logger.info(">>> Compilando Informe Técnico Editorial PC3 (Chrome Headless PDF)...")
     pdf_path = build_research_pdf_report(

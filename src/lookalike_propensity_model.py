@@ -36,11 +36,13 @@ from src.imputation_engine import SurveyImputer
 
 logger = logging.getLogger(__name__)
 
+# Nota de fairness / cumplimiento bancario: se excluye atributo protegido `es_mujer`
+# del modelo comercial de propensión (se conserva en los datos para diagnóstico descriptivo).
 LOOKALIKE_BASE_FEATURES = [
     "edad", "educacion_anios", "log_ingreso",
     "tiene_ruc", "tiene_colateral_propiedad", "tiene_plan_datos",
     "ventas_digitales", "nbi_score", "es_urbano", "acceso_digital",
-    "es_mujer", "es_jefe_hogar", "informalidad", "empleo_vulnerable",
+    "es_jefe_hogar", "informalidad", "empleo_vulnerable",
     "ahorro_juntas", "ahorro_casa", "dominio_macro"
 ]
 

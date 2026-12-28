@@ -1,18 +1,17 @@
 Variable_Original;Variable_Negocio;Importancia_Media_SHAP;Impacto_Relativo_pct
-acceso_digital;Índice Compuesto de Acceso Digital (0-5);0.4863848712273339;19.08
-log_ingreso;Logaritmo del Ingreso Laboral ln(Y+1);0.46212657901210724;18.13
-educacion_anios;Años de Educación Formal Aprobados;0.3012521804511674;11.82
-informalidad;Condición de Informalidad Laboral;0.265463904722541;10.41
-edad;Edad del Adulto (Años);0.2478300660243195;9.72
-dominio_macro;Macrorregión Geográfica (Lima / Costa / Sierra / Selva);0.19159792699517908;7.52
-tiene_ruc;Formalización Tributaria (Cuenta con RUC);0.16482007081718356;6.47
-es_mujer;Sexo Femenino (Jefatura / Adulta);0.10242193038136822;4.02
-empleo_vulnerable;Empleo Vulnerable (TFNR o Autoempleo de Subsistencia);0.08019630174461752;3.15
-es_jefe_hogar;Condición de Jefe de Hogar;0.05410209585356432;2.12
-tiene_plan_datos;Tenencia de Plan de Datos / Celular con Internet;0.050306792179478206;1.97
-es_urbano;Residencia en Área Urbana;0.036080202732919224;1.42
-ahorro_juntas;Práctica de Ahorro Informal (Juntas / Panderos);0.0300793375294404;1.18
-ventas_digitales;Uso de Comercio / Ventas Digitales (E-Commerce);0.024725864170397852;0.97
-nbi_score;Índice de Carencias Básicas en Vivienda (NBI 0-5);0.02285168986040798;0.9
-tiene_colateral_propiedad;Propiedad Inmobiliaria Inscrita en SUNARP (Colateral);0.014676546106156116;0.58
-ahorro_casa;Tenencia de Dinero en Efectivo en Casa (Alcancia);0.014173199978510838;0.56
+acceso_digital;Índice Compuesto de Acceso Digital (0-5);0.4449776419597759;18.45
+log_ingreso;Logaritmo del Ingreso Laboral ln(Y+1);0.41415551837151854;17.17
+educacion_anios;Años de Educación Formal Aprobados;0.30252981417009994;12.54
+informalidad;Condición de Informalidad Laboral;0.2937487649366424;12.18
+edad;Edad del Adulto (Años);0.24785005032006988;10.28
+dominio_macro;Macrorregión Geográfica (Lima / Costa / Sierra / Selva);0.1940372397579451;8.05
+tiene_ruc;Formalización Tributaria (Cuenta con RUC);0.14395082155321004;5.97
+tiene_plan_datos;Tenencia de Plan de Datos / Celular con Internet;0.11595687160143106;4.81
+empleo_vulnerable;Empleo Vulnerable (TFNR o Autoempleo de Subsistencia);0.057154801664895026;2.37
+es_jefe_hogar;Condición de Jefe de Hogar;0.03951210229510403;1.64
+es_urbano;Residencia en Área Urbana;0.03413602253138988;1.42
+ahorro_juntas;Práctica de Ahorro Informal (Juntas / Panderos);0.033024880513164864;1.37
+nbi_score;Índice de Carencias Básicas en Vivienda (NBI 0-5);0.030364837707937783;1.26
+ventas_digitales;Uso de Comercio / Ventas Digitales (E-Commerce);0.029381221164969964;1.22
+tiene_colateral_propiedad;Propiedad Inmobiliaria Inscrita en SUNARP (Colateral);0.01587121446762972;0.66
+ahorro_casa;Tenencia de Dinero en Efectivo en Casa (Alcancia);0.014999219266604342;0.62

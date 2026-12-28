@@ -1,7 +1,11 @@
 Parametro;Media_Bootstrap;Error_Estandar;IC_95_Inferior;IC_95_Superior
-IVF Medio Poblacional;269.81;2.33;265.24;274.06
-Índice de Rand Ajustado (ARI);1.0;0.0;1.0;1.0
-Vulnerabilidad Base Perfil R_0;0.2509;0.0022;0.2469;0.255
-Masa Poblacional Perfil 0 (%);89.41;0.28;88.88;89.9
-Vulnerabilidad Base Perfil R_1;0.4292;0.0034;0.423;0.4356
-Masa Poblacional Perfil 1 (%);10.59;0.28;10.1;11.12
+IVF Medio Poblacional;269.85;2.46;264.96;273.85
+Índice de Rand Ajustado (ARI);0.5981;0.1953;0.3825;0.969
+Vulnerabilidad Base Perfil R_0;0.1795;0.0671;0.1095;0.2784
+Masa Poblacional Perfil 0 (%);13.39;7.6;5.1;25.35
+Vulnerabilidad Base Perfil R_1;0.1747;0.0355;0.1337;0.2576
+Masa Poblacional Perfil 1 (%);34.01;7.49;21.26;48.61
+Vulnerabilidad Base Perfil R_2;0.2856;0.0555;0.2163;0.3629
+Masa Poblacional Perfil 2 (%);26.78;7.68;19.71;47.48
+Vulnerabilidad Base Perfil R_3;0.4208;0.012;0.3879;0.4404
+Masa Poblacional Perfil 3 (%);25.82;2.78;21.53;30.62

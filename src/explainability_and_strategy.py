@@ -68,8 +68,13 @@ def assign_strategic_quadrants(
                 e = "Financiamiento MYPE y Bancarización con Garantía"
                 p = "Crédito Capital de Trabajo MYPE / Préstamo con Garantía Predial"
                 c = "Agencia Express / Oficial de Microfinanzas en Terreno"
-        elif ivf_i > ivf_high and prop_i < prop_high:
-            if ivf_i >= 550 or df.iloc[i].get("acude_olla_comedor", 0) == 1 or df.iloc[i].get("sin_dni_barrera", 0) == 1:
+        elif ivf_i >= ivf_high and prop_i < prop_high:
+            if (
+                prop_i < prop_low
+                or ivf_i >= 460
+                or df.iloc[i].get("acude_olla_comedor", 0) == 1
+                or df.iloc[i].get("sin_dni_barrera", 0) == 1
+            ):
                 q = "Cuadrante IV: Inclusión Social Prioritaria"
                 e = "Protección Social, Identidad KYC y Subsidios de Alivio"
                 p = "Regularización de DNI + Canalización de Transferencias (JUNTOS/Pensión 65)"

@@ -1,3 +1,5 @@
 cluster_lca;poblacion_expandida;proporcion_expandida_pct;vulnerabilidad_Rk;ingreso_mensual;acceso_digital;nbi_score;informalidad;empleo_vulnerable;tiene_colateral_propiedad;acude_olla_comedor;recibe_subsidio_estatal;indice_ivf;perfil_nombre
-0;7920135;89.42;0.2509;544.71;2.98;0.22;0.96;0.4;0.3;0.06;0.48;250.86;Emprendedores de Transición con Estabilidad Moderada
-1;937406;10.58;0.4291;0.0;2.62;0.27;1.0;1.0;0.21;0.04;0.61;429.07;Subsistencia Crítica con Privación Material y Protección Estatal
+0;454423;5.13;0.1172;1248.83;3.59;0.13;0.38;0.0;0.39;0.05;0.37;119.16;Segmento Conectado de Baja Vulnerabilidad
+1;3846244;43.42;0.1515;384.07;3.19;0.16;1.0;0.0;0.35;0.07;0.39;162.82;Hogares Informales con Dependencia Social Intermedia
+2;2233891;25.22;0.3399;732.34;3.33;0.12;1.0;1.0;0.37;0.04;0.39;344.91;Emprendedores Tradicionales con Colateral SUNARP
+3;2322982;26.23;0.4107;272.7;2.05;0.45;1.0;0.79;0.09;0.06;0.8;403.86;Subsistencia Crítica con Privación Material y Protección Estatal

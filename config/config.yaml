@@ -15,7 +15,7 @@ paths:
   reports_dir: "reports"
   figures_dir: "reports/figures"
   processed_dir: "reports/data"
-  dashboard_html: "reports/dashboard_ivf_enaho2025.html"
+  dashboard_html: "reports/dashboard_ejecutivo_ivf_enaho2025.html"
   report_pdf: "reports/Informe_Tecnico_IVF_ENAHO2025.pdf"
   duckdb_path: "reports/data/enaho_ivf_dw.duckdb"
 
@@ -52,7 +52,7 @@ lca_model:
   abs_tol: 1e-5
   alpha_ivf: 0.70 # Peso asignado al perfil latente R_k vs score individual V_i
   min_mass_pct: 0.05 # Restricción de masa poblacional mínima expandida (5%)
-  max_relative_entropy: 0.15 # Umbral de entropía relativa para nitidez de clasificación
+  max_relative_entropy: 0.25 # Umbral estándar de nitidez para encuestas socioeconómicas
 
 lookalike_model:
   target_col: "IS_BANCARIZADO"
@@ -64,14 +64,14 @@ lookalike_model:
   early_stopping_rounds: 30
 
 bootstrap:
-  n_replicates: 200
+  n_replicates: 100
   cluster_col: "CONGLOME"
   confidence_level: 0.95
 
 strategic_matrix:
   ivf_thresholds:
-    low: 350
-    high: 650
+    low: 280
+    high: 380
   propensity_thresholds:
     low: 0.35
     high: 0.65

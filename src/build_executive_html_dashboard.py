@@ -1,9 +1,13 @@
 """
 Generador de Dashboard Ejecutivo HTML Visual-First (2 Vistas: Mercado TAM/SAM
-y Simulador SOM + Benchmark Look-Alike) para Indice_VF (ENAHO 2025).
+y Segmentación K=4 + Simulador Bancario SOM Digital vs. MYPE & Look-Alike)
+para Indice_VF (ENAHO 2025).
+
 Lee DuckDB (enaho_ivf_dw.duckdb) y CSVs de reports/data/ para producir
 reports/dashboard_ejecutivo_ivf_enaho2025.html 100% autocontenido.
 """
+
+from __future__ import annotations
 
 import json
 from pathlib import Path
@@ -13,8 +17,9 @@ import pandas as pd
 
 CUADRANTE_SHORT = {
     "Cuadrante I: Onboarding Digital Inmediato": "C1: Onboarding Digital",
-    "Cuadrante II: Microfinanzas Productivas": "C2: Microfinanzas",
+    "Cuadrante II: Microfinanzas Productivas": "C2: Microfinanzas MYPE",
     "Cuadrante III: Bancarización Asistida por Agentes": "C3: Agentes Asistida",
+    "Cuadrante IV: Inclusión Social Prioritaria": "C4: Inclusión Social",
     "Cuadrante IV: Inclusión Social": "C4: Inclusión Social",
 }
 
@@ -37,7 +42,8 @@ def build_html_dashboard(project_root: Path) -> Path:
                 ROUND(SUM(f.INGRESO_MENSUAL * f.FAC500A) / NULLIF(SUM(f.FAC500A), 0), 2) AS ingreso_medio,
                 ROUND(SUM(f.INGRESO_MENSUAL * 12.0 * f.FAC500A) / 1e6, 2) AS tam_mm,
                 ROUND(SUM(f.INDICE_IVF * f.FAC500A) / NULLIF(SUM(f.FAC500A), 0), 1) AS ivf_medio,
-                ROUND(SUM(f.PROPENSITY_SCORE * f.FAC500A) / NULLIF(SUM(f.FAC500A), 0) * 100, 1) AS propension_pct
+                ROUND(SUM(f.PROPENSITY_SCORE * f.FAC500A) / NULLIF(SUM(f.FAC500A), 0) * 100, 1) AS propension_pct,
+                ROUND(SUM(CASE WHEN u.TIENE_COLATERAL_PROPIEDAD = 1 THEN f.FAC500A ELSE 0 END), 0) AS pob_colateral
             FROM FACT_IVF_INCLUSION_ENAHO f
             JOIN DIM_HOGAR_UBIGEO u ON f.SK_HOGAR = u.SK_HOGAR
             JOIN DIM_PERFIL_VULNERABILIDAD p ON f.CLUSTER_LCA = p.CLUSTER_LCA
@@ -47,17 +53,33 @@ def build_html_dashboard(project_root: Path) -> Path:
         con.close()
 
     df_seg["cuadrante"] = df_seg["cuadrante_full"].map(CUADRANTE_SHORT).fillna(df_seg["cuadrante_full"])
-    df_seg["es_sam"] = df_seg["cuadrante"].isin(["C1: Onboarding Digital", "C2: Microfinanzas"])
+    df_seg["es_c1"] = df_seg["cuadrante"] == "C1: Onboarding Digital"
+    df_seg["es_c2"] = df_seg["cuadrante"] == "C2: Microfinanzas MYPE"
+    df_seg["es_sam"] = df_seg["es_c1"] | df_seg["es_c2"]
 
     df_models = pd.read_csv(data_dir / "lookalike_model_comparison.csv", sep=";", encoding="latin-1")
     df_deciles = pd.read_csv(data_dir / "lookalike_decile_lift.csv", sep=";", encoding="latin-1")
     df_shap = pd.read_csv(data_dir / "importancia_variables_shap.csv", sep=";", encoding="latin-1")
+    df_perfiles = pd.read_csv(data_dir / "resumen_perfiles_k_star.csv", sep=";", encoding="latin-1")
+
+    champ_row = df_models.iloc[-1]
+    d10_row = df_deciles.loc[df_deciles["Decil"] == 10].iloc[0]
 
     payload = {
         "segments": df_seg.to_dict(orient="records"),
         "models": df_models.to_dict(orient="records"),
         "deciles": df_deciles.to_dict(orient="records"),
-        "shap": df_shap.to_dict(orient="records"),
+        "shap": df_shap.head(10).to_dict(orient="records"),
+        "perfilesResumen": df_perfiles.to_dict(orient="records"),
+        "champMetrics": {
+            "rocAuc": round(float(champ_row["ROC_AUC_OOF"]) * 100.0, 1),
+            "gini": round((2.0 * float(champ_row["ROC_AUC_OOF"]) - 1.0) * 100.0, 1),
+            "prAuc": round(float(champ_row["PR_AUC_OOF"]) * 100.0, 1),
+            "ks": round(float(champ_row["KS_pct"]), 1),
+            "ece": round(float(champ_row["ECE_OOF"]), 4),
+            "d10Rate": round(float(d10_row["Tasa_Bancarizacion_pct"]), 1),
+            "d10Lift": round(float(d10_row["Lift_Decil"]), 2),
+        },
         "regions": sorted(df_seg["region"].unique().tolist()),
         "cuadrantes": sorted(df_seg["cuadrante"].unique().tolist()),
         "perfiles": sorted(df_seg["perfil"].unique().tolist()),
@@ -69,7 +91,7 @@ def build_html_dashboard(project_root: Path) -> Path:
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Índice de Vulnerabilidad Financiera (IVF) &amp; TAM/SAM/SOM — ENAHO 2025</title>
+  <title>Inclusión Financiera &amp; Expansión Bancaria (ENAHO 2025)</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
     :root {{
@@ -86,7 +108,7 @@ def build_html_dashboard(project_root: Path) -> Path:
     }}
     .topbar h1 {{ font-size: 18px; font-weight: 700; }}
     .topbar p {{ font-size: 12px; color: #CBD5E1; margin-top: 2px; }}
-    .tabs {{ display: flex; gap: 8px; align-items: center; }}
+    .tabs {{ display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }}
     .tab-btn {{
       background: var(--slate); color: #CBD5E1; border: 1px solid #334155; padding: 8px 14px;
       border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
@@ -133,9 +155,13 @@ def build_html_dashboard(project_root: Path) -> Path:
       margin-bottom: 14px; margin-top: 14px;
     }}
     .sim-title {{ font-size: 13.5px; font-weight: 700; color: var(--navy); margin-bottom: 10px; }}
-    .sim-sliders {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }}
-    @media (max-width: 900px) {{ .sim-sliders {{ grid-template-columns: 1fr; }} }}
-    .slider-item label {{ display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: var(--slate); margin-bottom: 4px; }}
+    .sim-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }}
+    @media (max-width: 1000px) {{ .sim-grid {{ grid-template-columns: 1fr; }} }}
+    .sim-col {{ background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 14px; }}
+    .sim-col h4 {{ font-size: 12.5px; color: var(--navy); margin-bottom: 10px; }}
+    .slider-item {{ margin-bottom: 10px; }}
+    .slider-item:last-child {{ margin-bottom: 0; }}
+    .slider-item label {{ display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; color: var(--slate); margin-bottom: 4px; }}
     .slider-item input[type=range] {{ width: 100%; accent-color: var(--blue); cursor: pointer; }}
     .hidden {{ display: none; }}
   </style>
@@ -144,16 +170,17 @@ def build_html_dashboard(project_root: Path) -> Path:
 <div class="container">
   <div class="topbar">
     <div>
-      <h1>INCLUSIÓN FINANCIERA PERÚ (ENAHO 2025) — IVF &amp; DIMENSIONAMIENTO TAM / SAM / SOM</h1>
-      <p>8.86M Adultos No Bancarizados · Clases Latentes StepMix + Look-Alike CatBoost OOF + TreeSHAP</p>
+      <h1>INCLUSIÓN FINANCIERA &amp; EXPANSIÓN BANCARIA PERÚ — ENAHO 2025</h1>
+      <p>8.86M Adultos No Bancarizados · Segmentación Óptima K=4 (StepMix) + Scoring Look-Alike OOF (Sin Variables Protegidas)</p>
     </div>
     <div class="tabs">
-      <button class="tab-btn active" onclick="switchTab('p1', this)">📊 Mercado TAM/SAM &amp; Segmentación</button>
-      <button class="tab-btn" onclick="switchTab('p2', this)">🎯 Simulador SOM &amp; Look-Alike</button>
+      <button class="tab-btn active" onclick="switchTab('p1', this)">📊 Mercado TAM/SAM &amp; 4 Perfiles</button>
+      <button class="tab-btn" onclick="switchTab('p2', this)">🏦 Simulador Bancario SOM &amp; Look-Alike</button>
       <button class="reset-btn" onclick="resetAll()">🔄 Resetear</button>
     </div>
   </div>
 
+  <!-- VISTA 1 -->
   <div id="page1">
     <div class="filter-bar">
       <div class="filter-group">
@@ -165,7 +192,7 @@ def build_html_dashboard(project_root: Path) -> Path:
         <select id="fCuad" onchange="renderPage1()"><option value="Todos">Todos</option></select>
       </div>
       <div class="filter-group">
-        <label for="fPerfil">Perfil LCA:</label>
+        <label for="fPerfil">Perfil Latente (K=4):</label>
         <select id="fPerfil" onchange="renderPage1()"><option value="Todos">Todos</option></select>
       </div>
       <div class="active-pill" id="activePill">📌 Todas | Todos | Todos</div>
@@ -180,12 +207,12 @@ def build_html_dashboard(project_root: Path) -> Path:
       <div class="kpi-card">
         <div class="kpi-header" style="background:#0D9488;">Ingreso Medio Mensual</div>
         <div class="kpi-val" id="kpiIngreso">-</div>
-        <div class="kpi-sub">Ponderado FAC500A (S/)</div>
+        <div class="kpi-sub" id="kpiColat">-</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-header" style="background:#475569;">TAM Anual (S/ MM)</div>
+        <div class="kpi-header" style="background:#475569;">Masa Ingresos TAM (S/ MM)</div>
         <div class="kpi-val" id="kpiTam">-</div>
-        <div class="kpi-sub">Masa Ingreso Anualizada</div>
+        <div class="kpi-sub">Ingreso Anual No Bancarizado</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-header" style="background:#D97706;">SAM Priorizado (C1+C2)</div>
@@ -201,43 +228,62 @@ def build_html_dashboard(project_root: Path) -> Path:
 
     <div class="charts-grid-2">
       <div class="chart-box">
-        <h3>TAM Anual vs. SAM Priorizado (C1+C2) por Macrorregión (S/ MM)</h3>
-        <div class="chart-sub">Potencial de mercado anualizado en adultos no bancarizados</div>
+        <h3>TAM Anual vs. SAM Bancarizable (C1+C2) por Macrorregión (S/ MM)</h3>
+        <div class="chart-sub">Masa anual de ingresos laborales en adultos no bancarizados (ENAHO 2025)</div>
         <div class="chart-wrap"><canvas id="chartTamSam"></canvas></div>
       </div>
       <div class="chart-box">
-        <h3>Población Objetivo por Cuadrante Estratégico</h3>
-        <div class="chart-sub">Distribución de adultos excluidos según estrategia comercial</div>
+        <h3>Población Objetivo en los 4 Cuadrantes Estratégicos (Millones)</h3>
+        <div class="chart-sub">Separación real desde Onboarding Digital (C1) hasta Inclusión Social (C4)</div>
         <div class="chart-wrap"><canvas id="chartCuad"></canvas></div>
       </div>
       <div class="chart-box">
-        <h3>Matriz 2D: Vulnerabilidad (IVF) vs. Propensión Look-Alike (%)</h3>
-        <div class="chart-sub">Tamaño de burbuja = Población Expandida | Prioriza alta propensión y menor riesgo</div>
+        <h3>Matriz 2D: Vulnerabilidad (IVF) vs. Propensión Bancaria (%)</h3>
+        <div class="chart-sub">Tamaño de burbuja = Población Expandida | Prioriza alta propensión y menor vulnerabilidad</div>
         <div class="chart-wrap"><canvas id="chartBubble"></canvas></div>
       </div>
       <div class="chart-box">
-        <h3>Principales Drivers de Bancarización (% Impacto TreeSHAP)</h3>
-        <div class="chart-sub">Variables estructurales que explican la inclusión financiera</div>
+        <h3>Principales Factores de Bancarización (% Impacto SHAP)</h3>
+        <div class="chart-sub">Variables de negocio que explican la inclusión financiera (sin atributos protegidos)</div>
         <div class="chart-wrap"><canvas id="chartShap"></canvas></div>
       </div>
     </div>
   </div>
 
+  <!-- VISTA 2 -->
   <div id="page2" class="hidden">
     <div class="sim-box">
-      <div class="sim-title">🎛️ SIMULADOR COMERCIAL SOM (EXPANSIÓN SOBRE SAM PRIORIZADO C1+C2)</div>
-      <div class="sim-sliders">
-        <div class="slider-item">
-          <label>Cuota de Captura SAM (%) <span id="lblShare">15%</span></label>
-          <input type="range" id="sShare" min="2" max="40" step="1" value="15" oninput="renderPage2()">
+      <div class="sim-title">🏦 SIMULADOR BANCARIO SOM REALISTA POR PRODUCTO (CUENTA DIGITAL C1 VS. MICROCRÉDITO MYPE C2)</div>
+      <div class="sim-grid">
+        <div class="sim-col">
+          <h4>📱 Producto 1 — Cuenta Digital / Billetera (Sobre Cuadrante I)</h4>
+          <div class="slider-item">
+            <label>Cuota de Captura C1 (%) <span id="lblShare1">15%</span></label>
+            <input type="range" id="sShare1" min="2" max="40" step="1" value="15" oninput="renderPage2()">
+          </div>
+          <div class="slider-item">
+            <label>Ingreso Bancario Anual Cuenta Digital (S/) <span id="lblRev1">S/ 90</span></label>
+            <input type="range" id="sRev1" min="40" max="200" step="10" value="90" oninput="renderPage2()">
+          </div>
+          <div class="slider-item">
+            <label>CAC Onboarding Digital (S/) <span id="lblCac1">S/ 20</span></label>
+            <input type="range" id="sCac1" min="5" max="50" step="5" value="20" oninput="renderPage2()">
+          </div>
         </div>
-        <div class="slider-item">
-          <label>Ingreso Anual por Cliente (S/) <span id="lblTicket">S/ 1,200</span></label>
-          <input type="range" id="sTicket" min="300" max="3000" step="50" value="1200" oninput="renderPage2()">
-        </div>
-        <div class="slider-item">
-          <label>Costo Adquisición CAC (S/) <span id="lblCac">S/ 45</span></label>
-          <input type="range" id="sCac" min="15" max="150" step="5" value="45" oninput="renderPage2()">
+        <div class="sim-col">
+          <h4>🏪 Producto 2 — Microcrédito Productivo MYPE (Sobre Cuadrante II)</h4>
+          <div class="slider-item">
+            <label>Cuota de Captura C2 (%) <span id="lblShare2">6%</span></label>
+            <input type="range" id="sShare2" min="1" max="25" step="1" value="6" oninput="renderPage2()">
+          </div>
+          <div class="slider-item">
+            <label>Margen Financiero Anual Microcrédito (S/) <span id="lblRev2">S/ 600</span></label>
+            <input type="range" id="sRev2" min="250" max="1200" step="50" value="600" oninput="renderPage2()">
+          </div>
+          <div class="slider-item">
+            <label>CAC Oficial en Terreno (S/) <span id="lblCac2">S/ 150</span></label>
+            <input type="range" id="sCac2" min="60" max="300" step="10" value="150" oninput="renderPage2()">
+          </div>
         </div>
       </div>
     </div>
@@ -246,42 +292,42 @@ def build_html_dashboard(project_root: Path) -> Path:
       <div class="kpi-card">
         <div class="kpi-header" style="background:#0284C7;">Clientes Captados (SOM)</div>
         <div class="kpi-val" id="somClientes">-</div>
-        <div class="kpi-sub">Sobre SAM C1+C2 (5.19M pers.)</div>
+        <div class="kpi-sub" id="somSplit">-</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-header" style="background:#0D9488;">Ingresos Brutos SOM (S/ MM)</div>
+        <div class="kpi-header" style="background:#0D9488;">Ingreso Bancario Anual (S/ MM)</div>
         <div class="kpi-val" id="somIngreso">-</div>
-        <div class="kpi-sub">Ticket Anual × Clientes</div>
+        <div class="kpi-sub" id="somCacTot">-</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-header" style="background:#D97706;">Margen Neto Comercial (S/ MM)</div>
         <div class="kpi-val" id="somMargen">-</div>
-        <div class="kpi-sub" id="somCacTot">-</div>
+        <div class="kpi-sub" id="somRoi">-</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-header" style="background:#475569;">Precisión Decil 10 (OOF)</div>
-        <div class="kpi-val">98.1%</div>
-        <div class="kpi-sub">Lift 1.63x · ECE 0.0053</div>
+        <div class="kpi-header" style="background:#475569;">Acierto Top 10% (Decil 10)</div>
+        <div class="kpi-val" id="kpiD10">-</div>
+        <div class="kpi-sub" id="kpiD10Sub">-</div>
       </div>
     </div>
 
     <div class="charts-grid-2">
       <div class="chart-box">
-        <h3>Margen Neto SOM Proyectado por Macrorregión (S/ MM)</h3>
-        <div class="chart-sub">Recalculado en tiempo real según cuota de captura, ticket y CAC</div>
+        <h3>Margen Neto Bancario SOM por Macrorregión (Digital vs. MYPE, S/ MM)</h3>
+        <div class="chart-sub">Contribución realista por producto y región según sliders</div>
         <div class="chart-wrap"><canvas id="chartSomReg"></canvas></div>
       </div>
       <div class="chart-box">
         <h3>Curva de Deciles Look-Alike OOF (% Bancarización D10 a D1)</h3>
-        <div class="chart-sub">Validación sin fuga por conglomerado (CONGLOME)</div>
+        <div class="chart-sub">Validación sin fuga por conglomerado (CONGLOME) vs. 60.1% tasa base nacional</div>
         <div class="chart-wrap"><canvas id="chartDeciles"></canvas></div>
       </div>
     </div>
 
     <div class="charts-grid-2">
-      <div class="chart-box" style="grid-column: span 2; height: 310px;">
-        <h3>Benchmark de Modelos Look-Alike OOF (ROC-AUC % vs. PR-AUC %)</h3>
-        <div class="chart-sub">CatBoost + Calibración Isotónica frente a Regresión Logística y Dummy</div>
+      <div class="chart-box" style="grid-column: span 2; height: 300px;">
+        <h3>Benchmark Look-Alike Out-of-Fold (ROC-AUC %, PR-AUC % y KS %)</h3>
+        <div class="chart-sub">CatBoost + Calibración Isotónica frente a Regresión Logística Ponderada y Dummy</div>
         <div class="chart-wrap"><canvas id="chartModels"></canvas></div>
       </div>
     </div>
@@ -314,9 +360,12 @@ function resetAll() {{
   document.getElementById('fRegion').value = 'Todas';
   document.getElementById('fCuad').value = 'Todos';
   document.getElementById('fPerfil').value = 'Todos';
-  document.getElementById('sShare').value = 15;
-  document.getElementById('sTicket').value = 1200;
-  document.getElementById('sCac').value = 45;
+  document.getElementById('sShare1').value = 15;
+  document.getElementById('sRev1').value = 90;
+  document.getElementById('sCac1').value = 20;
+  document.getElementById('sShare2').value = 6;
+  document.getElementById('sRev2').value = 600;
+  document.getElementById('sCac2').value = 150;
   renderPage1();
   renderPage2();
 }}
@@ -337,6 +386,7 @@ function renderPage1() {{
   const muestra = rows.reduce((a, r) => a + r.muestra, 0);
   const tam = rows.reduce((a, r) => a + r.tam_mm, 0);
   const sam = rows.filter(r => r.es_sam).reduce((a, r) => a + r.tam_mm, 0);
+  const colat = rows.reduce((a, r) => a + (r.pob_colateral || 0), 0);
   const ing = pob > 0 ? rows.reduce((a, r) => a + r.ingreso_medio * r.poblacion, 0) / pob : 0;
   const ivf = pob > 0 ? rows.reduce((a, r) => a + r.ivf_medio * r.poblacion, 0) / pob : 0;
   const prop = pob > 0 ? rows.reduce((a, r) => a + r.propension_pct * r.poblacion, 0) / pob : 0;
@@ -344,6 +394,7 @@ function renderPage1() {{
   document.getElementById('kpiPob').textContent = (pob / 1e6).toFixed(2) + ' M';
   document.getElementById('kpiMuestra').textContent = `Muestra ENAHO: ${{fmtInt(muestra)}} obs.`;
   document.getElementById('kpiIngreso').textContent = 'S/ ' + ing.toFixed(0);
+  document.getElementById('kpiColat').textContent = `Con Colateral SUNARP: ${{pob > 0 ? (colat / pob * 100).toFixed(1) : '0.0'}}%`;
   document.getElementById('kpiTam').textContent = fmtMM(tam);
   document.getElementById('kpiSam').textContent = fmtMM(sam);
   document.getElementById('kpiSamShare').textContent = `Share SAM/TAM: ${{tam > 0 ? (sam / tam * 100).toFixed(1) : '0.0'}}%`;
@@ -366,12 +417,15 @@ function renderPage1() {{
     options: {{ responsive: true, maintainAspectRatio: false, plugins: {{ legend: {{ position: 'bottom' }} }} }}
   }});
 
-  // 2. Población por Cuadrante
+  // 2. Población por los 4 Cuadrantes
   const cPob = DATA.cuadrantes.map(c => rows.filter(r => r.cuadrante === c).reduce((a, r) => a + r.poblacion / 1e6, 0));
   if (chartCuad) chartCuad.destroy();
   chartCuad = new Chart(document.getElementById('chartCuad'), {{
     type: 'bar',
-    data: {{ labels: DATA.cuadrantes, datasets: [{{ label: 'Población (Millones)', data: cPob, backgroundColor: ['#0D9488', '#0284C7', '#D97706'], borderRadius: 4 }}] }},
+    data: {{
+      labels: DATA.cuadrantes,
+      datasets: [{{ label: 'Población (Millones)', data: cPob, backgroundColor: ['#0D9488', '#0284C7', '#D97706', '#DC2626'], borderRadius: 4 }}]
+    }},
     options: {{ indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: {{ legend: {{ display: false }} }} }}
   }});
 
@@ -387,48 +441,88 @@ function renderPage1() {{
     options: {{
       responsive: true, maintainAspectRatio: false,
       plugins: {{ legend: {{ display: false }}, tooltip: {{ callbacks: {{ label: c => `${{c.raw.label}}: IVF ${{c.raw.x}} | Prop ${{c.raw.y}}%` }} }} }},
-      scales: {{ x: {{ title: {{ display: true, text: 'Índice Vulnerabilidad IVF (0-1000)' }} }}, y: {{ title: {{ display: true, text: 'Propensión Look-Alike (%)' }} }} }}
+      scales: {{ x: {{ title: {{ display: true, text: 'Índice Vulnerabilidad IVF (0-1000)' }} }}, y: {{ title: {{ display: true, text: 'Propensión Bancaria (%)' }} }} }}
     }}
   }});
 }}
 
 function renderPage2() {{
-  const share = parseFloat(document.getElementById('sShare').value) / 100.0;
-  const ticket = parseFloat(document.getElementById('sTicket').value);
-  const cac = parseFloat(document.getElementById('sCac').value);
+  const s1 = parseFloat(document.getElementById('sShare1').value) / 100.0;
+  const r1 = parseFloat(document.getElementById('sRev1').value);
+  const c1 = parseFloat(document.getElementById('sCac1').value);
+  const s2 = parseFloat(document.getElementById('sShare2').value) / 100.0;
+  const r2 = parseFloat(document.getElementById('sRev2').value);
+  const c2 = parseFloat(document.getElementById('sCac2').value);
 
-  document.getElementById('lblShare').textContent = Math.round(share * 100) + '%';
-  document.getElementById('lblTicket').textContent = 'S/ ' + fmtInt(ticket);
-  document.getElementById('lblCac').textContent = 'S/ ' + cac;
+  document.getElementById('lblShare1').textContent = Math.round(s1 * 100) + '%';
+  document.getElementById('lblRev1').textContent = 'S/ ' + fmtInt(r1);
+  document.getElementById('lblCac1').textContent = 'S/ ' + fmtInt(c1);
+  document.getElementById('lblShare2').textContent = Math.round(s2 * 100) + '%';
+  document.getElementById('lblRev2').textContent = 'S/ ' + fmtInt(r2);
+  document.getElementById('lblCac2').textContent = 'S/ ' + fmtInt(c2);
 
-  const samRows = DATA.segments.filter(r => r.es_sam);
-  const samPob = samRows.reduce((a, r) => a + r.poblacion, 0);
-  const somCli = samPob * share;
-  const somIngMM = (somCli * ticket) / 1e6;
-  const somCacMM = (somCli * cac) / 1e6;
-  const somNetMM = somIngMM - somCacMM;
+  const c1Pob = DATA.segments.filter(r => r.es_c1).reduce((a, r) => a + r.poblacion, 0);
+  const c2Pob = DATA.segments.filter(r => r.es_c2).reduce((a, r) => a + r.poblacion, 0);
 
-  document.getElementById('somClientes').textContent = fmtInt(somCli);
-  document.getElementById('somIngreso').textContent = fmtMM(somIngMM);
-  document.getElementById('somMargen').textContent = fmtMM(somNetMM);
-  document.getElementById('somCacTot').textContent = `Costo Adq. CAC: ${{fmtMM(somCacMM)}}`;
+  const cli1 = c1Pob * s1;
+  const cli2 = c2Pob * s2;
+  const totCli = cli1 + cli2;
 
-  const netByReg = DATA.regions.map(rg => {{
-    const p = samRows.filter(r => r.region === rg).reduce((a, r) => a + r.poblacion, 0);
-    return +((p * share * (ticket - cac)) / 1e6).toFixed(2);
+  const ing1 = (cli1 * r1) / 1e6;
+  const ing2 = (cli2 * r2) / 1e6;
+  const cac1 = (cli1 * c1) / 1e6;
+  const cac2 = (cli2 * c2) / 1e6;
+
+  const totIng = ing1 + ing2;
+  const totCac = cac1 + cac2;
+  const totNet = totIng - totCac;
+  const roi = totCac > 0 ? (totNet / totCac) * 100.0 : 0;
+
+  document.getElementById('somClientes').textContent = fmtInt(totCli);
+  document.getElementById('somSplit').textContent = `Digital: ${{fmtInt(cli1)}} | MYPE: ${{fmtInt(cli2)}}`;
+  document.getElementById('somIngreso').textContent = fmtMM(totIng);
+  document.getElementById('somCacTot').textContent = `Inversión CAC Total: ${{fmtMM(totCac)}}`;
+  document.getElementById('somMargen').textContent = fmtMM(totNet);
+  document.getElementById('somRoi').textContent = `ROI Comercial: ${{roi.toFixed(0)}}% (Dig. ${{fmtMM(ing1-cac1)}} + MYPE ${{fmtMM(ing2-cac2)}})`;
+
+  const netDigReg = DATA.regions.map(rg => {{
+    const p = DATA.segments.filter(r => r.region === rg && r.es_c1).reduce((a, r) => a + r.poblacion, 0);
+    return +((p * s1 * (r1 - c1)) / 1e6).toFixed(2);
   }});
+  const netMypeReg = DATA.regions.map(rg => {{
+    const p = DATA.segments.filter(r => r.region === rg && r.es_c2).reduce((a, r) => a + r.poblacion, 0);
+    return +((p * s2 * (r2 - c2)) / 1e6).toFixed(2);
+  }});
+
   if (chartSomReg) chartSomReg.destroy();
   chartSomReg = new Chart(document.getElementById('chartSomReg'), {{
     type: 'bar',
-    data: {{ labels: DATA.regions, datasets: [{{ label: 'Margen Neto SOM (S/ MM)', data: netByReg, backgroundColor: '#0D9488', borderRadius: 4 }}] }},
-    options: {{ responsive: true, maintainAspectRatio: false, plugins: {{ legend: {{ display: false }} }} }}
+    data: {{
+      labels: DATA.regions,
+      datasets: [
+        {{ label: 'Cuenta Digital C1 (S/ MM)', data: netDigReg, backgroundColor: '#0D9488', borderRadius: 4 }},
+        {{ label: 'Microcrédito MYPE C2 (S/ MM)', data: netMypeReg, backgroundColor: '#0284C7', borderRadius: 4 }}
+      ]
+    }},
+    options: {{
+      responsive: true, maintainAspectRatio: false,
+      plugins: {{ legend: {{ position: 'bottom' }} }},
+      scales: {{ x: {{ stacked: true }}, y: {{ stacked: true }} }}
+    }}
   }});
 }}
 
 function initStatic() {{
+  const m = DATA.champMetrics;
+  document.getElementById('kpiD10').textContent = m.d10Rate.toFixed(1) + '%';
+  document.getElementById('kpiD10Sub').textContent = `vs. 60.1% base · KS ${{m.ks}}% · Gini ${{m.gini}}%`;
+
   chartShap = new Chart(document.getElementById('chartShap'), {{
     type: 'bar',
-    data: {{ labels: DATA.shap.map(s => s.Variable_Original), datasets: [{{ label: '% Impacto SHAP', data: DATA.shap.map(s => s.Impacto_Relativo_pct), backgroundColor: '#0D9488', borderRadius: 4 }}] }},
+    data: {{
+      labels: DATA.shap.map(s => s.Variable_Negocio || s.Variable_Original),
+      datasets: [{{ label: '% Impacto SHAP', data: DATA.shap.map(s => s.Impacto_Relativo_pct), backgroundColor: '#0D9488', borderRadius: 4 }}]
+    }},
     options: {{ indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: {{ legend: {{ display: false }} }} }}
   }});
 
@@ -441,10 +535,11 @@ function initStatic() {{
   chartModels = new Chart(document.getElementById('chartModels'), {{
     type: 'bar',
     data: {{
-      labels: DATA.models.map(m => m.Modelo),
+      labels: DATA.models.map(x => x.Modelo),
       datasets: [
-        {{ label: 'ROC-AUC OOF (%)', data: DATA.models.map(m => +(m.ROC_AUC_OOF * 100).toFixed(1)), backgroundColor: '#0284C7', borderRadius: 4 }},
-        {{ label: 'PR-AUC OOF (%)', data: DATA.models.map(m => +(m.PR_AUC_OOF * 100).toFixed(1)), backgroundColor: '#0D9488', borderRadius: 4 }}
+        {{ label: 'ROC-AUC OOF (%)', data: DATA.models.map(x => +(x.ROC_AUC_OOF * 100).toFixed(1)), backgroundColor: '#0284C7', borderRadius: 4 }},
+        {{ label: 'PR-AUC OOF (%)', data: DATA.models.map(x => +(x.PR_AUC_OOF * 100).toFixed(1)), backgroundColor: '#0D9488', borderRadius: 4 }},
+        {{ label: 'KS (%)', data: DATA.models.map(x => +(x.KS_pct).toFixed(1)), backgroundColor: '#D97706', borderRadius: 4 }}
       ]
     }},
     options: {{ responsive: true, maintainAspectRatio: false, plugins: {{ legend: {{ position: 'bottom' }} }} }}
